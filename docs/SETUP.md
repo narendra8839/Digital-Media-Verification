@@ -8,11 +8,11 @@ This document provides a step-by-step guide for cloning, installing dependencies
 
 Before setting up the project, ensure your host system has the following prerequisites:
 
-- **Operating System:** Linux (Ubuntu 20.04+ recommended), macOS, or Windows 10/11 (PowerShell or WSL 2)
-- **Python:** **Python 3.10, 3.11, or 3.12** (Tested & Recommended). Python 3.14 is also supported for core execution, but 3.10–3.12 is recommended for optimal binary wheel compatibility.
-- **Node.js:** **Node.js 22 LTS (version 22.12 or newer)** recommended (compatible with Vite 8 and frontend build dependencies; Node.js 18 is not supported). Tested with Node.js v25.6.0 and npm 11.x.
-- **FFmpeg:** System binary required for video audio demuxing and extraction (`audio_demux.py`).
-- **CUDA Toolkit & cuDNN (Optional):** NVIDIA GPU (e.g., RTX 30xx/40xx) with CUDA 12.x for accelerated inference. CUDA is strictly optional; CPU inference is fully supported.
+- **Operating System:** Windows 10/11 (PowerShell or WSL 2), Linux (Ubuntu 22.04+), or macOS
+- **Python:** **Python 3.12 or 3.14** verified (tested on Windows Python 3.14.2 and WSL2 Ubuntu Python 3.14.4; Python 3.10–3.12 also supported).
+- **Node.js:** **Node.js 22 LTS+** (tested with Node.js v25.6.0 and npm 11.8.0; compatible with Vite 8 and `package-lock.json`; Node.js 18 is not supported).
+- **FFmpeg:** Bundled automatically for audio extraction via `imageio-ffmpeg` (included in `requirements.txt`), while `extraction/asr.py` loads WAV PCM directly into `transformers`. Installing system `ffmpeg` onto `PATH` is optional (recommended only for standalone video scripts or CLI media conversion).
+- **CUDA Toolkit & cuDNN (Optional):** NVIDIA GPU (e.g., RTX 4050 Laptop GPU with CUDA 13.0 / 12.4) for accelerated inference. CPU execution is fully supported and verified end-to-end.
 
 ### Verifying Prerequisites
 
@@ -35,7 +35,8 @@ If **FFmpeg** is not installed:
 
 ### A. Clone the Repository
 ```bash
-git clone https://github.com/narendra8839/Digital-Media-Verification.git
+# Clone the verified backup/restore branch (or use default main once PR is merged)
+git clone -b backup/restore-verification https://github.com/narendra8839/Digital-Media-Verification.git
 cd Digital-Media-Verification
 ```
 
@@ -51,31 +52,35 @@ python -m venv venv
 ```
 
 ### C. Install Python Dependencies
+Always invoke `python -m pip` (especially on Windows systems with Application Control / Smart App Control enabled):
 ```bash
-pip install --upgrade pip setuptools wheel
-pip install -r requirements.txt
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements.txt
 ```
 
 > **PDF Report Generation Dependency:**
 > The image analysis report export feature uses `reportlab>=4.0.0` (included in `requirements.txt`). It performs pure Python in-memory document compilation without requiring external binaries like wkhtmltopdf, LaTeX, or headless browsers.
 
-If you plan to run tests or perform development tasks, also install development dependencies:
+If you plan to run tests or figure-generation scripts, also install development dependencies:
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 ### D. PyTorch Acceleration (CPU vs GPU)
 
-By default, standard PyTorch will be installed. To explicitly choose your target acceleration:
+Standard PyTorch installed from PyPI works on CPU out of the box (verified end-to-end on Windows CPU). To explicitly target CPU-only or NVIDIA GPU wheels:
 
-- **CPU-Only Mode (Universal, default):**
+- **CPU-Only Mode (Verified on Windows 11, Python 3.14.2):**
   ```bash
-  pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+  python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
   ```
 
-- **CUDA 12.x GPU Mode (Optional, NVIDIA GPUs):**
+- **CUDA GPU Mode (Verified on WSL2 Ubuntu, RTX 4050 Laptop GPU, CUDA 13.0):**
   ```bash
-  pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+  # CUDA 13.0 (WSL2 Ubuntu / compatible NVIDIA driver)
+  python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
+  # Or CUDA 12.4:
+  python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
   ```
 
 Verify PyTorch device detection:
@@ -94,11 +99,12 @@ python -c "import torch; print('CUDA Available:', torch.cuda.is_available(), '| 
 The repository tracks configurations, architectures, and tokenizer configurations. Due to Git file size limits, production model binaries will be published under release tag `v1.0.0` once finalized by the repository maintainer.
 
 > [!WARNING]
-> **Release Availability Notice:** GitHub Release `v1.0.0` has **not yet been published** on GitHub (`https://github.com/narendra8839/Digital-Media-Verification/releases/tag/v1.0.0` currently returns HTTP 404). Do not attempt to download archives from this URL until published.
+> **Release Availability Notice:** Public GitHub Release `v1.0.0` on `narendra8839/Digital-Media-Verification` has **not yet been published** (returns HTTP 404).
 >
-> **Actual Provisioning Process:**
-> - If setting up in an environment where models have not yet been extracted, obtain the three `.tar.gz` archives from local storage (e.g., `D:\DMV_Data\DMV_Model_Release\` or team backups) and place them in the workspace root.
-> - If working with an already initialized repository checkout, verify that `models/deepfake/checkpoint_full/best_model.pt` exists and matches the verified SHA-256 hash.
+> **Verified Restore Provisioning:**
+> - **Private GitHub Backup Release:** Retrieve the three `.tar.gz` archives from `SwarajShedge27/dmv-private-backup` release tag `v1.0.0-backup` using your authorized GitHub Personal Access Token (`<YOUR_GITHUB_TOKEN>`), or copy them from authorized offline team backup media (`<BACKUP_ARCHIVE_DIR>`).
+> - **Already-Initialized Checkouts:** Verify that `models/deepfake/checkpoint_full/best_model.pt` exists and matches SHA-256 `5878ae38bf5239dd9889e010fafa1d8c7da4198ac260542dc96681ede1e63234`.
+> - **First-Run Runtime Assets:** On first inference, Hugging Face `openai/whisper-base` (~281 MB) downloads to `HF_HOME` (`~/.cache/huggingface/hub/`) and EasyOCR models (`craft_mlt_25k.pth`, `english_g2.pth`, ~93 MB total) download to `EASYOCR_MODULE_PATH` (`~/.EasyOCR/model/`). MTCNN weights are bundled directly inside the `facenet-pytorch` package.
 
 > **Important:** The application includes weight-validation guards. If model weights are missing, the loaders will raise a clear `FileNotFoundError` and reject inference requests rather than producing invalid predictions from uninitialized weights.
 
@@ -106,13 +112,21 @@ The repository tracks configurations, architectures, and tokenizer configuration
 
 | Model | Archive Name | Size | SHA-256 Checksum | Extraction Target |
 | :--- | :--- | :--- | :--- | :--- |
-| **Visual Deepfake** (EfficientNet-B4) | `deepfake_efficientnet_b4_checkpoint.tar.gz` | ~63 MB | `7df27eb2dfe1c39759508778a7c37eb056a1ac4c88265a3ce2e861fe225d609b` | `models/deepfake/` |
-| **Hate Speech** (BERT 3-class) | `hate_speech_bert_checkpoint.tar.gz` | ~388 MB | `fd4988f1492d7a6a37fed8fa1891db17d31982fcf2252c92479d4d1b6b6fa822` | `models/hate_speech/` |
-| **Propaganda** (RoBERTa 14-class) | `propaganda_roberta_exp1_checkpoint.tar.gz` | ~409 MB | `f4cc85cafcfc16a9f6cb3ffb55e06bbc2f1bdc0cba516a4e3567964b630f3cb0` | `models/propaganda/optimization/` |
+| **Visual Deepfake** (EfficientNet-B4) | `deepfake_efficientnet_b4_checkpoint.tar.gz` | ~62.91 MB | `7df27eb2dfe1c39759508778a7c37eb056a1ac4c88265a3ce2e861fe225d609b` | `models/deepfake/` |
+| **Hate Speech** (BERT 3-class) | `hate_speech_bert_checkpoint.tar.gz` | ~388.29 MB | `fd4988f1492d7a6a37fed8fa1891db17d31982fcf2252c92479d4d1b6b6fa822` | `models/hate_speech/` |
+| **Propaganda** (RoBERTa 14-class) | `propaganda_roberta_exp1_checkpoint.tar.gz` | ~408.64 MB | `f4cc85cafcfc16a9f6cb3ffb55e06bbc2f1bdc0cba516a4e3567964b630f3cb0` | `models/propaganda/optimization/` |
 
-### Extraction Instructions (from Local Storage or Published Release)
+### Downloading & Extraction Instructions
 
-1. Place the three `.tar.gz` archives into the repository root directory.
+1. Download the three `.tar.gz` archives into the repository root from the private backup release `SwarajShedge27/dmv-private-backup` (`v1.0.0-backup`) using PowerShell (replace `<YOUR_GITHUB_TOKEN>` with a read-scoped token) or `gh release download v1.0.0-backup -R SwarajShedge27/dmv-private-backup`:
+   ```powershell
+   $headers = @{ Authorization = "Bearer <YOUR_GITHUB_TOKEN>"; Accept = "application/vnd.github+json" }
+   $rel = Invoke-RestMethod "https://api.github.com/repos/SwarajShedge27/dmv-private-backup/releases/tags/v1.0.0-backup" -Headers $headers
+   foreach ($name in @("deepfake_efficientnet_b4_checkpoint.tar.gz","hate_speech_bert_checkpoint.tar.gz","propaganda_roberta_exp1_checkpoint.tar.gz")) {
+       $asset = $rel.assets | Where-Object { $_.name -eq $name }
+       Invoke-WebRequest $asset.url -Headers @{ Authorization = "Bearer <YOUR_GITHUB_TOKEN>"; Accept = "application/octet-stream" } -OutFile $name
+   }
+   ```
 
 2. (Optional but recommended) Verify archive checksums:
    - **Linux/macOS:**
@@ -146,21 +160,30 @@ The repository tracks configurations, architectures, and tokenizer configuration
    - `models/hate_speech/checkpoint_full/model.safetensors`
    - `models/propaganda/optimization/exp1_sqrt_weighted_scheduled/model.safetensors`
 
+```bash
+# Clean up temporary archives after verifying extracted files
+# (Linux/macOS): rm deepfake_efficientnet_b4_checkpoint.tar.gz hate_speech_bert_checkpoint.tar.gz propaganda_roberta_exp1_checkpoint.tar.gz
+# (PowerShell): Remove-Item *.tar.gz
+```
+
 ---
 
 ## 4. Frontend Setup
 
-In a separate terminal window:
+In a separate terminal window, install exact locked dependencies with `npm ci`:
 ```bash
 cd frontend
-npm install
+npm ci
 ```
 
 ### Environment Configuration
-The frontend uses Vite environment variables. A minimal template is provided at `frontend/.env.example`:
+The frontend uses Vite environment variables. Copy the placeholder-safe template `frontend/.env.example` to `frontend/.env` (never commit real `.env` files with credentials):
 ```bash
-# If .env does not exist, copy from .env.example
+# Linux/macOS:
 cp .env.example .env
+
+# Windows PowerShell:
+Copy-Item .env.example .env
 ```
 Default `frontend/.env` content:
 ```env
@@ -176,7 +199,7 @@ Launch the backend API and frontend dev server in **separate terminal windows**:
 ### Terminal 1: FastAPI Backend
 From the repository root (with virtual environment active):
 ```bash
-uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 - **API URL:** `http://localhost:8000`
 - **Interactive Swagger Docs:** `http://localhost:8000/docs`
@@ -201,9 +224,8 @@ npm run dev
 ### Backend Test Suite (Pytest)
 Run the complete backend integration and unit test suite:
 ```bash
-pytest tests/ -v
+python -m pytest tests/ -v
 ```
-All backend suites should pass (121 passed, 1 skipped across API contracts, report generation, artifact retention, explainability, uncertainty, multimodal pipelines, label mapping, and robustness suites).
 
 ### Frontend Test Suite (Vitest)
 From the `frontend/` directory:

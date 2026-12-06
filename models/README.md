@@ -76,16 +76,16 @@ models/
 ### Checkpoint Provisioning Notice
 
 > [!WARNING]
-> **GitHub Release `v1.0.0` Status:** The planned GitHub Release tag `v1.0.0` has **not yet been published** on GitHub and is currently unavailable for direct public download. Do not attempt to download archives from the GitHub web release page until published by the maintainer.
+> **Public GitHub Release `v1.0.0` Status:** Public release tag `v1.0.0` on `narendra8839/Digital-Media-Verification` has **not yet been published** (returns HTTP 404).
 >
-> **Actual Provisioning Process:**
-> - **Local Storage / Team Transfer:** Authorized developers and evaluators should obtain the three `.tar.gz` archive files directly from local storage/backups (e.g., `D:\DMV_Data\DMV_Model_Release\` or local staging) and extract them into their designated paths below.
-> - **Direct Verification:** If working with an already initialized repository checkout, verify that `models/deepfake/checkpoint_full/best_model.pt` exists and matches the verified SHA-256 hash.
+> **Verified Private Backup Location (`SwarajShedge27/dmv-private-backup`, tag `v1.0.0-backup`):**
+> - Authorized maintainers can download all three verified `.tar.gz` archives from the private backup release `v1.0.0-backup` in `SwarajShedge27/dmv-private-backup` using a GitHub token with `repo` scope (`<YOUR_GITHUB_TOKEN>`).
+> - Alternatively, transfer the three archives from authorized offline team backup media (`<BACKUP_ARCHIVE_DIR>`) into the repository root and verify SHA-256 checksums before extracting.
 > - **Training from Scratch:** If pre-trained weights are unavailable, models can be trained locally using the scripts in Section 4.
 
 ### Release Checkpoint Archives Specification
 
-Once published, production model weights will be packaged as `.tar.gz` archives with the following checksums and directory destinations:
+The three production archives have the following exact byte sizes, SHA-256 checksums, and extraction destinations:
 
 | Archive File | Size (Bytes / MB) | SHA-256 Checksum | Target Extraction Path |
 | :--- | :--- | :--- | :--- |
@@ -93,20 +93,46 @@ Once published, production model weights will be packaged as `.tar.gz` archives 
 | `hate_speech_bert_checkpoint.tar.gz` | 407,151,028 (~388.29 MB) | `fd4988f1492d7a6a37fed8fa1891db17d31982fcf2252c92479d4d1b6b6fa822` | `models/hate_speech/` |
 | `propaganda_roberta_exp1_checkpoint.tar.gz` | 428,494,811 (~408.64 MB) | `f4cc85cafcfc16a9f6cb3ffb55e06bbc2f1bdc0cba516a4e3567964b630f3cb0` | `models/propaganda/optimization/` |
 
-### Extraction Instructions (from Local Archive or Release)
+Each archive already includes the model weights plus required metadata/tokenizers (`label_mapping.json`, `metrics.json`, `training_config.json`, plus `config.json` and `tokenizer/` for BERT and RoBERTa).
 
-Place the archives in your workspace root, then extract each into its designated location:
-   ```bash
-   # Deepfake detector (creates models/deepfake/checkpoint_full/best_model.pt)
-   tar -xzf deepfake_efficientnet_b4_checkpoint.tar.gz -C models/deepfake/
+### First-Run Auxiliary Assets (Automatic)
+- **Whisper ASR (`openai/whisper-base`, ~281 MB):** Downloaded automatically on first run via `transformers` / `huggingface_hub` into your Hugging Face cache (`HF_HOME`, default `~/.cache/huggingface/hub/`).
+- **EasyOCR (`craft_mlt_25k.pth` ~79 MB, `english_g2.pth` ~14 MB):** Downloaded automatically on first OCR call into `~/.EasyOCR/model/` (`EASYOCR_MODULE_PATH`).
+- **MTCNN (`facenet-pytorch`):** Pre-trained P-Net/R-Net/O-Net weights are bundled inside the `facenet-pytorch` Python package; no separate download is required.
+- **EfficientNet-B4 ImageNet base (`~75 MB`):** Cached in `TORCH_HOME` (`~/.cache/torch`) only when training from scratch with `pretrained=True`; inference initializes with `pretrained=False` and loads `best_model.pt`.
 
-   # Hate speech detector (creates models/hate_speech/checkpoint_full/model.safetensors)
-   tar -xzf hate_speech_bert_checkpoint.tar.gz -C models/hate_speech/
+### Downloading from Private Backup & Extracting
 
-   # Propaganda detector (creates models/propaganda/optimization/exp1_sqrt_weighted_scheduled/model.safetensors)
-   mkdir -p models/propaganda/optimization
-   tar -xzf propaganda_roberta_exp1_checkpoint.tar.gz -C models/propaganda/optimization/
-   ```
+**Option A: GitHub CLI (if authenticated to `SwarajShedge27/dmv-private-backup`):**
+```bash
+gh release download v1.0.0-backup -R SwarajShedge27/dmv-private-backup \
+  -p "deepfake_efficientnet_b4_checkpoint.tar.gz" \
+  -p "hate_speech_bert_checkpoint.tar.gz" \
+  -p "propaganda_roberta_exp1_checkpoint.tar.gz"
+```
+
+**Option B: Windows PowerShell + GitHub API (placeholder token):**
+```powershell
+$headers = @{ Authorization = "Bearer <YOUR_GITHUB_TOKEN>"; Accept = "application/vnd.github+json" }
+$rel = Invoke-RestMethod "https://api.github.com/repos/SwarajShedge27/dmv-private-backup/releases/tags/v1.0.0-backup" -Headers $headers
+foreach ($name in @("deepfake_efficientnet_b4_checkpoint.tar.gz","hate_speech_bert_checkpoint.tar.gz","propaganda_roberta_exp1_checkpoint.tar.gz")) {
+    $asset = $rel.assets | Where-Object { $_.name -eq $name }
+    Invoke-WebRequest $asset.url -Headers @{ Authorization = "Bearer <YOUR_GITHUB_TOKEN>"; Accept = "application/octet-stream" } -OutFile $name
+}
+```
+
+Verify SHA-256 checksums (`Get-FileHash -Algorithm SHA256` on PowerShell or `sha256sum` on Linux/macOS), then extract from the repository root:
+```bash
+# Deepfake detector (creates models/deepfake/checkpoint_full/best_model.pt)
+tar -xzf deepfake_efficientnet_b4_checkpoint.tar.gz -C models/deepfake/
+
+# Hate speech detector (creates models/hate_speech/checkpoint_full/model.safetensors)
+tar -xzf hate_speech_bert_checkpoint.tar.gz -C models/hate_speech/
+
+# Propaganda detector (creates models/propaganda/optimization/exp1_sqrt_weighted_scheduled/model.safetensors)
+mkdir -p models/propaganda/optimization
+tar -xzf propaganda_roberta_exp1_checkpoint.tar.gz -C models/propaganda/optimization/
+```
 
 ### Training from Scratch (Alternative)
 
