@@ -306,7 +306,8 @@ class TestReportEndpointAPI:
         assert "Content-Disposition" in response.headers
         disp = response.headers["Content-Disposition"]
         assert "attachment" in disp
-        assert 'filename="dmv-image-report-suspect_profile-2026-10-27.pdf"' in disp
+        expected_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        assert f'filename="dmv-image-report-suspect_profile-{expected_date}.pdf"' in disp
         assert response.content.startswith(b"%PDF-")
 
     def test_download_report_does_not_rerun_inference(self, client, sample_analysis_result):

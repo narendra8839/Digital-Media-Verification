@@ -221,8 +221,9 @@ cd Digital-Media-Verification
 python -m venv venv
 source venv/bin/activate  # On Windows (PowerShell): .\venv\Scripts\Activate.ps1
 
-# Install core runtime dependencies using python -m pip (includes imageio-ffmpeg and reportlab)
+# Install core runtime dependencies using python -m pip (CPU PyTorch wheel first on Windows, then requirements)
 python -m pip install --upgrade pip setuptools wheel
+python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt
 
 # Install testing and development dependencies

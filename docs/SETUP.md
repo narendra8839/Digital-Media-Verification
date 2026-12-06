@@ -52,11 +52,14 @@ python -m venv venv
 ```
 
 ### C. Install Python Dependencies
-Always invoke `python -m pip` (especially on Windows systems with Application Control / Smart App Control enabled):
+Always invoke `python -m pip` (especially on Windows systems with Smart App Control enabled). On Windows CPU setups, install the PyTorch CPU wheels first so signed `2.14.0+cpu` binaries are used before installing `requirements.txt`:
 ```bash
 python -m pip install --upgrade pip setuptools wheel
+python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt
 ```
+
+> **Windows Compatibility Note:** `requirements.txt` pins `torch<2.15`, `transformers<5.12`, and `facenet-pytorch>=2.5,<2.6` to ensure compatibility with Windows Smart App Control (avoiding blocked unsigned DLLs in `torch 2.15.0` and `kernels._rust` in `transformers>=5.12`) as well as modern PyTorch/Pillow/NumPy wheels.
 
 > **PDF Report Generation Dependency:**
 > The image analysis report export feature uses `reportlab>=4.0.0` (included in `requirements.txt`). It performs pure Python in-memory document compilation without requiring external binaries like wkhtmltopdf, LaTeX, or headless browsers.
@@ -68,19 +71,17 @@ python -m pip install -r requirements-dev.txt
 
 ### D. PyTorch Acceleration (CPU vs GPU)
 
-Standard PyTorch installed from PyPI works on CPU out of the box (verified end-to-end on Windows CPU). To explicitly target CPU-only or NVIDIA GPU wheels:
-
-- **CPU-Only Mode (Verified on Windows 11, Python 3.14.2):**
+- **CPU-Only Mode (Verified end-to-end on Windows 11, Python 3.14.2):**
   ```bash
-  python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+  python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
   ```
 
 - **CUDA GPU Mode (Verified on WSL2 Ubuntu, RTX 4050 Laptop GPU, CUDA 13.0):**
   ```bash
   # CUDA 13.0 (WSL2 Ubuntu / compatible NVIDIA driver)
-  python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
+  python -m pip install "torch>=2.2,<2.15" "torchvision>=0.17,<0.30" --index-url https://download.pytorch.org/whl/cu130
   # Or CUDA 12.4:
-  python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+  python -m pip install "torch>=2.2,<2.15" "torchvision>=0.17,<0.30" --index-url https://download.pytorch.org/whl/cu124
   ```
 
 Verify PyTorch device detection:
