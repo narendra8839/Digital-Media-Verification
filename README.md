@@ -199,7 +199,7 @@ Digital-Media-Verification/
 │   ├── reproducibility/       # Deterministic reproduction commands, environments, checkpoint manifest
 │   └── manuscript/            # Manuscript outline, formal figure captions, BibTeX references
 ├── scripts/                   # Evaluation runners, figure generation, and verification tools
-├── tests/                     # Comprehensive test suites (121 passed, 1 skipped)
+├── tests/                     # Comprehensive unit, integration, and robustness test suites
 ├── uncertainty/               # Monte Carlo Dropout and Bayesian variance engine
 ├── requirements.txt           # Python backend dependencies
 └── requirements-dev.txt       # Testing and development dependencies
@@ -210,38 +210,42 @@ Digital-Media-Verification/
 ## Setup and Installation
 
 ### 1. Backend Setup
+> **Prerequisites:** Python **3.12 or 3.14** (tested on Windows Python 3.14.2 and WSL2 Ubuntu Python 3.14.4). FFmpeg audio extraction is provided via `imageio-ffmpeg` in `requirements.txt` (system `ffmpeg` on `PATH` is optional).
+
 ```bash
-# Clone the repository
-git clone https://github.com/narendra8839/Digital-Media-Verification.git
+# Clone the verified backup/restore branch (or default main once PR is merged)
+git clone -b backup/restore-verification https://github.com/narendra8839/Digital-Media-Verification.git
 cd Digital-Media-Verification
 
 # Create and activate virtual environment
-python3 -m venv venv
+python -m venv venv
 source venv/bin/activate  # On Windows (PowerShell): .\venv\Scripts\Activate.ps1
 
-# Install core runtime dependencies (includes reportlab for zero-inference PDF export)
-pip install -r requirements.txt
+# Install core runtime dependencies using python -m pip (includes imageio-ffmpeg and reportlab)
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements.txt
 
 # Install testing and development dependencies
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
-### 2. Model Checkpoints
-- The production EfficientNet-B4 checkpoint is expected at `models/deepfake/checkpoint_full/best_model.pt`.
-- Verify cryptographic integrity via SHA-256 hash:
-  - Expected: `5878ae38bf5239dd9889e010fafa1d8c7da4198ac260542dc96681ede1e63234`.
-- Detailed checksums, architecture manifests, and external provisioning steps are documented in [`research/reproducibility/CHECKPOINT_MANIFEST.md`](research/reproducibility/CHECKPOINT_MANIFEST.md) and [`models/README.md`](models/README.md).
+### 2. Model Checkpoints & First-Run Assets
+- Public GitHub Release `v1.0.0` is not yet published. Download the three verified `.tar.gz` archives from the private backup release `SwarajShedge27/dmv-private-backup` (`v1.0.0-backup`) or authorized local backup media, verify their SHA-256 digests, and extract them into `models/deepfake/`, `models/hate_speech/`, and `models/propaganda/optimization/`.
+- The production EfficientNet-B4 checkpoint must reside at `models/deepfake/checkpoint_full/best_model.pt` (SHA-256: `5878ae38bf5239dd9889e010fafa1d8c7da4198ac260542dc96681ede1e63234`).
+- On first inference, `openai/whisper-base` (~281 MB) and EasyOCR English models (~93 MB) download automatically into `HF_HOME` and `EASYOCR_MODULE_PATH`; MTCNN weights are bundled with `facenet-pytorch`.
+- Exact download commands, checksums, and extraction steps are documented in [`docs/SETUP.md`](docs/SETUP.md) and [`models/README.md`](models/README.md).
 
 ### 3. Frontend Setup
-> **Prerequisite:** **Node.js 18+ / 20+ / 22+ LTS** (compatible with Vite and frontend build dependencies).
+> **Prerequisite:** **Node.js 22 LTS+** (tested on Node.js v25.6.0 / npm 11.8.0; compatible with Vite 8).
 
 ```bash
 cd frontend
-npm install
+npm ci
+cp .env.example .env  # PowerShell: Copy-Item .env.example .env
 cd ..
 ```
 
-*(For detailed prerequisites, CUDA acceleration, and environment variables, see [`docs/SETUP.md`](docs/SETUP.md) and [`research/reproducibility/ENVIRONMENT_AND_DEPENDENCIES.md`](research/reproducibility/ENVIRONMENT_AND_DEPENDENCIES.md)).*
+*(For detailed prerequisites, CPU/CUDA acceleration, and environment variables, see [`docs/SETUP.md`](docs/SETUP.md) and [`research/reproducibility/ENVIRONMENT_AND_DEPENDENCIES.md`](research/reproducibility/ENVIRONMENT_AND_DEPENDENCIES.md)).*
 
 ---
 
@@ -249,7 +253,7 @@ cd ..
 
 ### 1. Start FastAPI Backend
 ```bash
-uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 - API Base URL: `http://localhost:8000`
 - Interactive OpenAPI / Swagger Documentation: `http://localhost:8000/docs`
@@ -268,8 +272,8 @@ npm run dev
 ## Running the Verification Test Suites
 
 ```bash
-# Run full backend test suite (121 passed, 1 skipped)
-pytest tests/ -v
+# Run full backend test suite
+python -m pytest tests/ -v
 
 # Run frontend component and integration tests (19 passed)
 cd frontend && npm test -- --run
