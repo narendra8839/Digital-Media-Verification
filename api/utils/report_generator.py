@@ -203,6 +203,24 @@ EMOJI_MAP = {
 }
 
 
+def _extract_scalar_metric(value: Any) -> Optional[float]:
+    """Coerce scalar, list/tuple, or dict metric values safely to a single float."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, (list, tuple)):
+        nums = [float(v) for v in value if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        return max(nums) if nums else None
+    if isinstance(value, dict):
+        nums = [float(v) for v in value.values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        return max(nums) if nums else None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def safe_text(val: Any, max_length: Optional[int] = None) -> str:
     """Sanitize, XML-escape, and script-tag arbitrary text for robust multilingual PDF rendering."""
     if val is None:
@@ -562,8 +580,10 @@ def generate_image_analysis_pdf(
         ]
 
         if visual_uq:
-            entropy_val = visual_uq.get("entropy")
-            variance_val = visual_uq.get("variance")
+            entropy_val = _extract_scalar_metric(visual_uq.get("entropy"))
+            variance_val = _extract_scalar_metric(
+                visual_uq.get("max_variance") if visual_uq.get("max_variance") is not None else visual_uq.get("variance")
+            )
             ent_str = f"{entropy_val:.4f} bits (threshold 0.85)" if entropy_val is not None else "N/A"
             var_str = f"{variance_val:.6f} (threshold 0.020)" if variance_val is not None else "N/A"
             dispersion = visual_uq.get("dispersion_status") or ("Elevated" if visual_uq.get("review_required") else "Stable")

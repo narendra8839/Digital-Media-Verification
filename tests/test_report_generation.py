@@ -310,6 +310,24 @@ class TestReportEndpointAPI:
         assert f'filename="dmv-image-report-suspect_profile-{expected_date}.pdf"' in disp
         assert response.content.startswith(b"%PDF-")
 
+    def test_download_report_handles_list_variance_schema(self, client, sample_analysis_result):
+        """Verify PDF generation works with real MCDropoutEstimator list-typed variance payloads."""
+        real_schema_result = dict(sample_analysis_result)
+        real_schema_result["visual"] = dict(sample_analysis_result["visual"])
+        real_schema_result["visual"]["uncertainty"] = {
+            "entropy": 0.5621,
+            "variance": [0.00018, 0.00018],
+            "max_variance": 0.00018,
+            "mc_samples": 20,
+        }
+        response = client.post(
+            "/verify/image/report",
+            json={"result": real_schema_result, "filename": "real_schema_face.jpg", "image_preview": None},
+        )
+        assert response.status_code == 200
+        assert response.headers["Content-Type"] == "application/pdf"
+        assert response.content.startswith(b"%PDF-")
+
     def test_download_report_does_not_rerun_inference(self, client, sample_analysis_result):
         """Critical constraint: requesting a report must export existing results without rerun."""
         payload = {
